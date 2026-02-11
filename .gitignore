@@ -1,0 +1,31 @@
+/node_modules
+/public/hot
+/public/storage
+/storage/*.key
+/vendor
+.env
+.env.backup
+.phpunit.result.cache
+docker-compose.override.yml
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+/.idea
+/.vscode
+
+# Session files - NEVER commit these
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+
+# Logs
+/storage/logs/*
+!/storage/logs/.gitignore
+
+# Compiled views
+/storage/framework/views/*
+!/storage/framework/views/.gitignore
+
+# User uploads
+/assets/verify/**/*
+!/assets/verify/.gitignore
