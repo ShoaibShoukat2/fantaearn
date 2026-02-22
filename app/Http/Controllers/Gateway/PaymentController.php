@@ -24,11 +24,94 @@ class PaymentController extends Controller
             return redirect()->route('user.home');
         }
         
-        $gatewayCurrency = GatewayCurrency::whereHas('method', function ($gate) {
-            $gate->where('status', 1);
-        })->with('method')->orderby('method_code')->get();
-        $pageTitle = 'Deposit Methods';
-        return view($this->activeTemplate . 'user.payment.deposit', compact('gatewayCurrency', 'pageTitle'));
+        $pageTitle = 'QR Code Payment';
+        return view($this->activeTemplate . 'user.payment.deposit', compact('pageTitle'));
+    }
+
+    public function qrPaymentSubmit(Request $request)
+    {
+        $request->validate([
+            'amount' => 'required|numeric|gt:0',
+            'plan_id' => 'required|exists:plans,id',
+            'payment_screenshot' => 'required|image|mimes:jpg,jpeg,png|max:5120',
+            'transaction_id' => 'nullable|string|max:255',
+        ]);
+
+        $user = auth()->user();
+        
+        // Check if transaction ID already exists
+        if ($request->transaction_id) {
+            $exists = Deposit::where('detail', 'like', '%"value":"' . trim($request->transaction_id) . '"%')->exists();
+            if ($exists) {
+                $notify[] = ['error', 'This Transaction ID has already been used. Please enter a unique TRX ID.'];
+                return back()->withNotify($notify)->withInput();
+            }
+        }
+
+        // Upload screenshot
+        $screenshot = null;
+        if ($request->hasFile('payment_screenshot')) {
+            $screenshot = fileUploader($request->payment_screenshot, getFilePath('verify'), getFileSize('verify'));
+        }
+
+        // Create deposit record
+        $data = new Deposit();
+        $data->user_id = $user->id;
+        $data->method_code = 1000; // Manual gateway code
+        $data->method_currency = 'PKR';
+        $data->amount = $request->amount;
+        $data->charge = 0;
+        $data->rate = 1;
+        $data->final_amo = $request->amount;
+        $data->btc_amo = 0;
+        $data->btc_wallet = "";
+        $data->trx = getTrx();
+        $data->try = 0;
+        $data->status = 2; // Pending status
+        
+        // Store payment details
+        $data->detail = [
+            [
+                'name' => 'payment_screenshot',
+                'type' => 'file',
+                'value' => $screenshot
+            ],
+            [
+                'name' => 'transaction_id',
+                'type' => 'text',
+                'value' => $request->transaction_id ?? 'N/A'
+            ]
+        ];
+        
+        $data->save();
+
+        // Update user status
+        $plan = Plan::find($request->plan_id);
+        if ($plan) {
+            $user->pv = $plan->id . 'r';
+            $user->save();
+        }
+
+        // Admin notification
+        $adminNotification = new AdminNotification();
+        $adminNotification->user_id = $user->id;
+        $adminNotification->title = 'QR Payment request from ' . $user->username;
+        $adminNotification->click_url = urlPath('admin.deposit.details', $data->id);
+        $adminNotification->save();
+
+        // User notification
+        notify($user, 'DEPOSIT_REQUEST', [
+            'method_name' => 'JazzCash QR Payment',
+            'method_currency' => 'PKR',
+            'method_amount' => showAmount($data->amount),
+            'amount' => showAmount($data->amount),
+            'charge' => showAmount(0),
+            'rate' => showAmount(1),
+            'trx' => $data->trx
+        ]);
+
+        $notify[] = ['success', 'Your payment request has been submitted successfully. Please wait for admin approval.'];
+        return to_route('user.deposit.history')->withNotify($notify);
     }
 
     public function depositInsert(Request $request)

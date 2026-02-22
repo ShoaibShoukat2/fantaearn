@@ -114,13 +114,10 @@ Route::middleware('auth')->name('user.')->group(function () {
             });
         });
 
-        // Payment
+        // Payment - QR Code Payment
         Route::middleware('registration.complete')->controller('Gateway\PaymentController')->group(function(){
             Route::any('/deposit', 'deposit')->name('deposit');
-            Route::post('deposit/insert', 'depositInsert')->name('deposit.insert');
-            Route::get('deposit/confirm', 'depositConfirm')->name('deposit.confirm');
-            Route::get('deposit/manual', 'manualDepositConfirm')->name('deposit.manual.confirm');
-            Route::post('deposit/manual', 'manualDepositUpdate')->name('deposit.manual.update');
+            Route::post('deposit/qr-submit', 'qrPaymentSubmit')->name('deposit.qr.submit');
         });
     });
 });

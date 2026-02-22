@@ -118,30 +118,33 @@ public function Today()
         $request = request();
         if ($request->search) {
             $search = $request->search;
-            $users = $users->where(function ($query) use ($search) {
-                // Search by user email
-                $query->where('email', 'like', "%$search%")
-                      // Search by username
-                      ->orWhere('username', 'like', "%$search%")
+            
+            // Optimize: First check if search matches transaction TRX
+            // If yes, get user IDs directly from transactions table (much faster)
+            $userIdsFromTransactions = [];
+            if (strlen($search) >= 3) {
+                $userIdsFromTransactions = Transaction::where('trx', 'like', "$search%")
+                    ->orWhere('id', $search)
+                    ->limit(100)
+                    ->pluck('user_id')
+                    ->toArray();
+            }
+            
+            $users = $users->where(function ($query) use ($search, $userIdsFromTransactions) {
+                // Search by user email (exact match first, then LIKE)
+                $query->where('email', $search)
+                      ->orWhere('email', 'like', "$search%")
+                      // Search by username (exact match first, then LIKE)
+                      ->orWhere('username', $search)
+                      ->orWhere('username', 'like', "$search%")
                       // Search by firstname or lastname
-                      ->orWhere('firstname', 'like', "%$search%")
-                      ->orWhere('lastname', 'like', "%$search%")
-                      // Search in transactions
-                      ->orWhereHas('transactions', function ($transQuery) use ($search) {
-                          // Search by original TRX (alphanumeric)
-                          $transQuery->where('trx', 'like', "%$search%")
-                                    // Search by transaction ID (for numeric TRX format)
-                                    ->orWhere('id', 'like', "%$search%");
-                                    
-                          // If search is numeric, also search by timestamp-based patterns
-                          if (is_numeric($search)) {
-                              $transQuery->orWhere('id', $search)
-                                        ->orWhere(function($q) use ($search) {
-                                            // Handle cases where search might be part of the generated numeric TRX
-                                            $q->whereRaw("CONCAT(id, SUBSTRING(UNIX_TIMESTAMP(created_at), -6)) LIKE ?", ["%$search%"]);
-                                        });
-                          }
-                      });
+                      ->orWhere('firstname', 'like', "$search%")
+                      ->orWhere('lastname', 'like', "$search%");
+                      
+                // Add user IDs from transaction search if found
+                if (!empty($userIdsFromTransactions)) {
+                    $query->orWhereIn('id', $userIdsFromTransactions);
+                }
             });
         }
         return $users->orderBy('id','desc')->paginate(getPaginate());
@@ -159,30 +162,33 @@ public function Today()
         $request = request();
         if ($request->search) {
             $search = $request->search;
-            $users = $users->where(function ($query) use ($search) {
-                // Search by user email
-                $query->where('email', 'like', "%$search%")
-                      // Search by username
-                      ->orWhere('username', 'like', "%$search%")
+            
+            // Optimize: First check if search matches transaction TRX
+            // If yes, get user IDs directly from transactions table (much faster)
+            $userIdsFromTransactions = [];
+            if (strlen($search) >= 3) {
+                $userIdsFromTransactions = Transaction::where('trx', 'like', "$search%")
+                    ->orWhere('id', $search)
+                    ->limit(100)
+                    ->pluck('user_id')
+                    ->toArray();
+            }
+            
+            $users = $users->where(function ($query) use ($search, $userIdsFromTransactions) {
+                // Search by user email (exact match first, then LIKE)
+                $query->where('email', $search)
+                      ->orWhere('email', 'like', "$search%")
+                      // Search by username (exact match first, then LIKE)
+                      ->orWhere('username', $search)
+                      ->orWhere('username', 'like', "$search%")
                       // Search by firstname or lastname
-                      ->orWhere('firstname', 'like', "%$search%")
-                      ->orWhere('lastname', 'like', "%$search%")
-                      // Search in transactions
-                      ->orWhereHas('transactions', function ($transQuery) use ($search) {
-                          // Search by original TRX (alphanumeric)
-                          $transQuery->where('trx', 'like', "%$search%")
-                                    // Search by transaction ID (for numeric TRX format)
-                                    ->orWhere('id', 'like', "%$search%");
-                                    
-                          // If search is numeric, also search by timestamp-based patterns
-                          if (is_numeric($search)) {
-                              $transQuery->orWhere('id', $search)
-                                        ->orWhere(function($q) use ($search) {
-                                            // Handle cases where search might be part of the generated numeric TRX
-                                            $q->whereRaw("CONCAT(id, SUBSTRING(UNIX_TIMESTAMP(created_at), -6)) LIKE ?", ["%$search%"]);
-                                        });
-                          }
-                      });
+                      ->orWhere('firstname', 'like', "$search%")
+                      ->orWhere('lastname', 'like', "$search%");
+                      
+                // Add user IDs from transaction search if found
+                if (!empty($userIdsFromTransactions)) {
+                    $query->orWhereIn('id', $userIdsFromTransactions);
+                }
             });
         }
         
